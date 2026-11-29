@@ -1,0 +1,12 @@
+dataset,regime,stage,classifier,imb_method,feature,mean_abs_shap,rank
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Age_Category,0.14649151319087272,1
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,General_Health,0.08406770042780368,2
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Arthritis,0.040717470776876694,3
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Sex,0.03882961796979464,4
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Checkup,0.02869145926464064,5
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Smoking_History,0.022852755567578244,6
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Exercise,0.021094967336215686,7
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Skin_Cancer,0.01125010063240037,8
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,Depression,0.010728604005760733,9
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,BMI,0.008549718648431029,10
+brfss,Imbalance,V4_JOINT3,rf,fast_iht,FriedPotato_Consumption,0.008059681794544854,11

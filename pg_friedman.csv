@@ -1,0 +1,15 @@
+stage,test,metric,n_blocks,k,p
+at160_vs_baselines,friedman_architectures,test_average_precision,36,7,3.964313293946186e-06
+at160_vs_baselines,friedman_architectures,test_balanced_accuracy,36,7,3.8251733983863784e-07
+at160_vs_baselines,friedman_architectures,test_recall,36,7,0.04412044002554151
+at160_vs_baselines,friedman_architectures,test_precision,36,7,0.003020152177109345
+at160_vs_baselines,friedman_architectures,test_specificity,36,7,0.026935889856915026
+at160_vs_baselines,friedman_architectures,test_f1,36,7,0.000228712787849872
+at160_vs_baselines,friedman_architectures,test_mcc,36,7,1.7813134202138461e-06
+full_t10_ablation,friedman_architectures,test_average_precision,36,7,7.961812077296273e-06
+full_t10_ablation,friedman_architectures,test_balanced_accuracy,36,7,0.0008727358988142389
+full_t10_ablation,friedman_architectures,test_recall,36,7,0.12184737163615911
+full_t10_ablation,friedman_architectures,test_precision,36,7,0.015131544311970573
+full_t10_ablation,friedman_architectures,test_specificity,36,7,0.03990157770935253
+full_t10_ablation,friedman_architectures,test_f1,36,7,0.007029023284389211
+full_t10_ablation,friedman_architectures,test_mcc,36,7,0.0026076199573789433

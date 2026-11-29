@@ -1,0 +1,15 @@
+dataset,stage,classifier,instance,feature_rule,weight
+framingham,V4_JOINT3,stack,TP,sysBP > 0.60,0.08327980843252869
+framingham,V4_JOINT3,stack,TP,0.00 < male <= 1.00,0.047572198115109536
+framingham,V4_JOINT3,stack,TP,0.26 < age <= 0.45,-0.03678682622763997
+framingham,V4_JOINT3,stack,TP,0.00 < currentSmoker <= 1.00,0.028517243683091498
+framingham,V4_JOINT3,stack,TP,diaBP > 0.62,0.009764797165741657
+framingham,V4_JOINT3,stack,TP,0.33 < education <= 0.67,-0.005347199308708068
+framingham,V4_JOINT3,stack,TP,0.38 < heartRate <= 0.49,-0.0006438227646100421
+framingham,V4_JOINT3,stack,FN,age <= 0.26,-0.07189435229217625
+framingham,V4_JOINT3,stack,FN,sysBP <= 0.34,-0.05364848888636429
+framingham,V4_JOINT3,stack,FN,0.00 < male <= 1.00,0.05199265096816207
+framingham,V4_JOINT3,stack,FN,0.00 < currentSmoker <= 1.00,0.03327403409112716
+framingham,V4_JOINT3,stack,FN,0.33 < education <= 0.67,-0.02128241506697319
+framingham,V4_JOINT3,stack,FN,0.38 < heartRate <= 0.49,-0.016772896103471355
+framingham,V4_JOINT3,stack,FN,diaBP <= 0.38,0.0022852905392630276

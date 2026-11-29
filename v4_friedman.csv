@@ -1,0 +1,15 @@
+regime_group,metric,n_blocks,k,p
+data_balance,test_average_precision,18,11,1.2033081607832536e-07
+data_balance,test_balanced_accuracy,18,11,0.00048623319875166923
+data_balance,test_precision,18,11,3.9099996984317646e-05
+data_balance,test_recall,18,11,0.566102064325129
+data_balance,test_specificity,18,11,1.990376794714524e-05
+data_balance,test_f1,18,11,0.00037381622015843615
+data_balance,test_mcc,18,11,0.0005183603010080936
+data_imbalance,test_average_precision,18,11,0.13335742265385658
+data_imbalance,test_balanced_accuracy,18,11,0.10251232961492167
+data_imbalance,test_precision,18,11,0.32787139580498115
+data_imbalance,test_recall,18,11,0.05324123589258668
+data_imbalance,test_specificity,18,11,0.07827262215407509
+data_imbalance,test_f1,18,11,0.2707514889487474
+data_imbalance,test_mcc,18,11,0.16712724066479748

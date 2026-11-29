@@ -1,0 +1,17 @@
+dataset,stage,classifier,instance,feature_rule,weight
+brfss,V4_JOINT3,rf,TP,General_Health <= 0.43,0.15950712515096702
+brfss,V4_JOINT3,rf,TP,0.58 < Age_Category <= 0.75,0.12412330364664445
+brfss,V4_JOINT3,rf,TP,Checkup <= 0.25,0.1158732247544934
+brfss,V4_JOINT3,rf,TP,0.00 < Sex <= 1.00,0.08020568231046485
+brfss,V4_JOINT3,rf,TP,Arthritis <= 0.00,-0.07523749246764143
+brfss,V4_JOINT3,rf,TP,0.00 < Smoking_History <= 1.00,0.04869970900915908
+brfss,V4_JOINT3,rf,TP,Depression <= 0.00,-0.040958748887048924
+brfss,V4_JOINT3,rf,TP,Skin_Cancer <= 0.00,-0.032766304424268686
+brfss,V4_JOINT3,rf,FN,Age_Category > 0.75,0.22241445559310452
+brfss,V4_JOINT3,rf,FN,0.43 < General_Health <= 0.71,-0.11544387710299966
+brfss,V4_JOINT3,rf,FN,Checkup <= 0.25,0.10056488403339173
+brfss,V4_JOINT3,rf,FN,0.00 < Arthritis <= 1.00,0.0784993326429383
+brfss,V4_JOINT3,rf,FN,Sex <= 0.00,-0.05205350669775029
+brfss,V4_JOINT3,rf,FN,Depression > 0.00,0.049339072687092596
+brfss,V4_JOINT3,rf,FN,Skin_Cancer <= 0.00,-0.04898464824060635
+brfss,V4_JOINT3,rf,FN,0.00 < Smoking_History <= 1.00,0.046390184415350054

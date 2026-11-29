@@ -1,0 +1,10 @@
+dataset,regime,stage,classifier,imb_method,feature,mean_abs_shap,rank
+cleveland,Balance,V4_JOINT3,rf,cluster_under,cp,0.13722490981371563,1
+cleveland,Balance,V4_JOINT3,rf,cluster_under,thal,0.11121635638347686,2
+cleveland,Balance,V4_JOINT3,rf,cluster_under,ca,0.10541617008018184,3
+cleveland,Balance,V4_JOINT3,rf,cluster_under,oldpeak,0.050249908254966606,4
+cleveland,Balance,V4_JOINT3,rf,cluster_under,exang,0.035256192190060084,5
+cleveland,Balance,V4_JOINT3,rf,cluster_under,sex,0.03255172794021954,6
+cleveland,Balance,V4_JOINT3,rf,cluster_under,chol,0.014098987725266927,7
+cleveland,Balance,V4_JOINT3,rf,cluster_under,trestbps,0.006040093864577757,8
+cleveland,Balance,V4_JOINT3,rf,cluster_under,fbs,0.0,9

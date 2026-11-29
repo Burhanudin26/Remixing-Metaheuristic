@@ -1,0 +1,17 @@
+dataset,stage,classifier,instance,feature_rule,weight
+cleveland,V4_JOINT3,rf,TP,0.60 < cp <= 1.00,0.24854345181367404
+cleveland,V4_JOINT3,rf,TP,0.00 < thal <= 1.00,0.21344158092215026
+cleveland,V4_JOINT3,rf,TP,ca > 0.40,0.1489076071616236
+cleveland,V4_JOINT3,rf,TP,oldpeak > 0.40,0.09134024433252921
+cleveland,V4_JOINT3,rf,TP,0.00 < exang <= 1.00,0.06969113997322893
+cleveland,V4_JOINT3,rf,TP,0.00 < sex <= 1.00,0.06827273744182717
+cleveland,V4_JOINT3,rf,TP,0.34 < chol <= 0.47,-0.009548165623919556
+cleveland,V4_JOINT3,rf,TP,0.34 < trestbps <= 0.47,-0.005439308132932202
+cleveland,V4_JOINT3,rf,FN,cp <= 0.60,-0.24500050209433355
+cleveland,V4_JOINT3,rf,FN,thal <= 0.00,-0.2108762332188802
+cleveland,V4_JOINT3,rf,FN,ca <= 0.00,-0.19560528680914174
+cleveland,V4_JOINT3,rf,FN,oldpeak > 0.40,0.08432592150283326
+cleveland,V4_JOINT3,rf,FN,0.00 < sex <= 1.00,0.07168879547968926
+cleveland,V4_JOINT3,rf,FN,exang <= 0.00,-0.07013323242772704
+cleveland,V4_JOINT3,rf,FN,chol <= 0.34,-0.028506858363038193
+cleveland,V4_JOINT3,rf,FN,fbs <= 0.00,-0.011504339699473924

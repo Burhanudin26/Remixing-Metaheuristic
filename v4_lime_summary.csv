@@ -1,0 +1,63 @@
+dataset,stage,classifier,instance,feature_rule,weight
+cleveland,V4_IMB_HPO,stack,TP,ca > 0.40,0.24616324110744514
+cleveland,V4_IMB_HPO,stack,TP,0.60 < cp <= 1.00,0.18568349519393026
+cleveland,V4_IMB_HPO,stack,TP,0.00 < thal <= 1.00,0.17821802538365566
+cleveland,V4_IMB_HPO,stack,TP,0.00 < sex <= 1.00,0.09721504739476403
+cleveland,V4_IMB_HPO,stack,TP,0.00 < exang <= 1.00,0.08203248962448356
+cleveland,V4_IMB_HPO,stack,TP,thalach <= 0.43,0.0740651972434913
+cleveland,V4_IMB_HPO,stack,TP,0.00 < slope <= 0.50,0.05116739365218692
+cleveland,V4_IMB_HPO,stack,TP,0.00 < restecg <= 1.00,0.041263942821146704
+cleveland,V4_IMB_HPO,stack,FN,ca <= 0.00,-0.22575458118280914
+cleveland,V4_IMB_HPO,stack,FN,cp <= 0.60,-0.2045953779713437
+cleveland,V4_IMB_HPO,stack,FN,thal <= 0.00,-0.1658997833050968
+cleveland,V4_IMB_HPO,stack,FN,0.00 < sex <= 1.00,0.09982725741815592
+cleveland,V4_IMB_HPO,stack,FN,exang <= 0.00,-0.06756770810794893
+cleveland,V4_IMB_HPO,stack,FN,0.00 < restecg <= 1.00,0.04863232172408212
+cleveland,V4_IMB_HPO,stack,FN,fbs <= 0.00,0.04625227270800951
+cleveland,V4_IMB_HPO,stack,FN,0.00 < slope <= 0.50,0.04042754691947942
+cleveland,V4_JOINT3,rf,TP,0.60 < cp <= 1.00,0.24854345181367404
+cleveland,V4_JOINT3,rf,TP,0.00 < thal <= 1.00,0.21344158092215026
+cleveland,V4_JOINT3,rf,TP,ca > 0.40,0.1489076071616236
+cleveland,V4_JOINT3,rf,TP,oldpeak > 0.40,0.09134024433252921
+cleveland,V4_JOINT3,rf,TP,0.00 < exang <= 1.00,0.06969113997322893
+cleveland,V4_JOINT3,rf,TP,0.00 < sex <= 1.00,0.06827273744182717
+cleveland,V4_JOINT3,rf,TP,0.34 < chol <= 0.47,-0.009548165623919556
+cleveland,V4_JOINT3,rf,TP,0.34 < trestbps <= 0.47,-0.005439308132932202
+cleveland,V4_JOINT3,rf,FN,cp <= 0.60,-0.24500050209433355
+cleveland,V4_JOINT3,rf,FN,thal <= 0.00,-0.2108762332188802
+cleveland,V4_JOINT3,rf,FN,ca <= 0.00,-0.19560528680914174
+cleveland,V4_JOINT3,rf,FN,oldpeak > 0.40,0.08432592150283326
+cleveland,V4_JOINT3,rf,FN,0.00 < sex <= 1.00,0.07168879547968926
+cleveland,V4_JOINT3,rf,FN,exang <= 0.00,-0.07013323242772704
+cleveland,V4_JOINT3,rf,FN,chol <= 0.34,-0.028506858363038193
+cleveland,V4_JOINT3,rf,FN,fbs <= 0.00,-0.011504339699473924
+framingham,V4_JOINT3,stack,TP,sysBP > 0.60,0.08327980843252869
+framingham,V4_JOINT3,stack,TP,0.00 < male <= 1.00,0.047572198115109536
+framingham,V4_JOINT3,stack,TP,0.26 < age <= 0.45,-0.03678682622763997
+framingham,V4_JOINT3,stack,TP,0.00 < currentSmoker <= 1.00,0.028517243683091498
+framingham,V4_JOINT3,stack,TP,diaBP > 0.62,0.009764797165741657
+framingham,V4_JOINT3,stack,TP,0.33 < education <= 0.67,-0.005347199308708068
+framingham,V4_JOINT3,stack,TP,0.38 < heartRate <= 0.49,-0.0006438227646100421
+framingham,V4_JOINT3,stack,FN,age <= 0.26,-0.07189435229217625
+framingham,V4_JOINT3,stack,FN,sysBP <= 0.34,-0.05364848888636429
+framingham,V4_JOINT3,stack,FN,0.00 < male <= 1.00,0.05199265096816207
+framingham,V4_JOINT3,stack,FN,0.00 < currentSmoker <= 1.00,0.03327403409112716
+framingham,V4_JOINT3,stack,FN,0.33 < education <= 0.67,-0.02128241506697319
+framingham,V4_JOINT3,stack,FN,0.38 < heartRate <= 0.49,-0.016772896103471355
+framingham,V4_JOINT3,stack,FN,diaBP <= 0.38,0.0022852905392630276
+brfss,V4_JOINT3,rf,TP,General_Health <= 0.43,0.15950712515096702
+brfss,V4_JOINT3,rf,TP,0.58 < Age_Category <= 0.75,0.12412330364664445
+brfss,V4_JOINT3,rf,TP,Checkup <= 0.25,0.1158732247544934
+brfss,V4_JOINT3,rf,TP,0.00 < Sex <= 1.00,0.08020568231046485
+brfss,V4_JOINT3,rf,TP,Arthritis <= 0.00,-0.07523749246764143
+brfss,V4_JOINT3,rf,TP,0.00 < Smoking_History <= 1.00,0.04869970900915908
+brfss,V4_JOINT3,rf,TP,Depression <= 0.00,-0.040958748887048924
+brfss,V4_JOINT3,rf,TP,Skin_Cancer <= 0.00,-0.032766304424268686
+brfss,V4_JOINT3,rf,FN,Age_Category > 0.75,0.22241445559310452
+brfss,V4_JOINT3,rf,FN,0.43 < General_Health <= 0.71,-0.11544387710299966
+brfss,V4_JOINT3,rf,FN,Checkup <= 0.25,0.10056488403339173
+brfss,V4_JOINT3,rf,FN,0.00 < Arthritis <= 1.00,0.0784993326429383
+brfss,V4_JOINT3,rf,FN,Sex <= 0.00,-0.05205350669775029
+brfss,V4_JOINT3,rf,FN,Depression > 0.00,0.049339072687092596
+brfss,V4_JOINT3,rf,FN,Skin_Cancer <= 0.00,-0.04898464824060635
+brfss,V4_JOINT3,rf,FN,0.00 < Smoking_History <= 1.00,0.046390184415350054

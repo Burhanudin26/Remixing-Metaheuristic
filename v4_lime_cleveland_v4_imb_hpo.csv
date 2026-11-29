@@ -1,0 +1,17 @@
+dataset,stage,classifier,instance,feature_rule,weight
+cleveland,V4_IMB_HPO,stack,TP,ca > 0.40,0.24616324110744514
+cleveland,V4_IMB_HPO,stack,TP,0.60 < cp <= 1.00,0.18568349519393026
+cleveland,V4_IMB_HPO,stack,TP,0.00 < thal <= 1.00,0.17821802538365566
+cleveland,V4_IMB_HPO,stack,TP,0.00 < sex <= 1.00,0.09721504739476403
+cleveland,V4_IMB_HPO,stack,TP,0.00 < exang <= 1.00,0.08203248962448356
+cleveland,V4_IMB_HPO,stack,TP,thalach <= 0.43,0.0740651972434913
+cleveland,V4_IMB_HPO,stack,TP,0.00 < slope <= 0.50,0.05116739365218692
+cleveland,V4_IMB_HPO,stack,TP,0.00 < restecg <= 1.00,0.041263942821146704
+cleveland,V4_IMB_HPO,stack,FN,ca <= 0.00,-0.22575458118280914
+cleveland,V4_IMB_HPO,stack,FN,cp <= 0.60,-0.2045953779713437
+cleveland,V4_IMB_HPO,stack,FN,thal <= 0.00,-0.1658997833050968
+cleveland,V4_IMB_HPO,stack,FN,0.00 < sex <= 1.00,0.09982725741815592
+cleveland,V4_IMB_HPO,stack,FN,exang <= 0.00,-0.06756770810794893
+cleveland,V4_IMB_HPO,stack,FN,0.00 < restecg <= 1.00,0.04863232172408212
+cleveland,V4_IMB_HPO,stack,FN,fbs <= 0.00,0.04625227270800951
+cleveland,V4_IMB_HPO,stack,FN,0.00 < slope <= 0.50,0.04042754691947942
