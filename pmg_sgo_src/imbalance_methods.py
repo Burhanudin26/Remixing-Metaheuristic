@@ -10,6 +10,8 @@ each parameterized by 4 normalized genes u in [0, 1]^4:
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any, Dict, List, Sequence, Tuple
 
 import numpy as np
@@ -82,7 +84,51 @@ FEATURE_SCHEMAS: Dict[str, Dict[str, List[str]]] = {
             "FriedPotato_Consumption",
         ],
     },
+    "spectf": {
+        "categorical": [],
+        "numeric": [f"F{roi}{phase}" for roi in range(1, 23) for phase in ("R", "S")],
+    },
+    "heart_2020": {
+        "categorical": [
+            "Smoking",
+            "AlcoholDrinking",
+            "Stroke",
+            "DiffWalking",
+            "Sex",
+            "AgeCategory",
+            "Race",
+            "Diabetic",
+            "PhysicalActivity",
+            "GenHealth",
+            "Asthma",
+            "KidneyDisease",
+            "SkinCancer",
+        ],
+        "numeric": ["BMI", "PhysicalHealth", "MentalHealth", "SleepTime"],
+    },
 }
+
+
+def _register_schemas_from_info() -> None:
+    """Populate FEATURE_SCHEMAS for datasets whose metadata specifies cat/num lists."""
+    info_path = Path(__file__).resolve().parent.parent / "data" / "info.json"
+    if not info_path.exists():
+        return
+    try:
+        info = json.loads(info_path.read_text(encoding="utf-8"))
+        for ds_name, meta in info.items():
+            if ds_name not in FEATURE_SCHEMAS and (
+                "categorical_features" in meta or "numeric_features" in meta
+            ):
+                FEATURE_SCHEMAS[ds_name] = {
+                    "categorical": list(meta.get("categorical_features", [])),
+                    "numeric": list(meta.get("numeric_features", [])),
+                }
+    except Exception:
+        pass
+
+
+_register_schemas_from_info()
 
 GROUP_NAMES: Dict[int, str] = {
     0: "oversampling",

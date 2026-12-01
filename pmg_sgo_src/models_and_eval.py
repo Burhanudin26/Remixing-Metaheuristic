@@ -36,6 +36,8 @@ except Exception:
     HAS_CATBOOST = False
 
 DATASETS6: List[str] = ["cleveland", "statlog", "hungarian", "cardio", "framingham", "brfss"]
+NEW_DATASETS4: List[str] = ["arrhythmia", "myocardial", "spectf", "heart_2020"]
+DATASETS10: List[str] = DATASETS6 + NEW_DATASETS4
 CLASSIFIERS6: List[str] = ["cat", "xgb", "rf", "svm", "knn", "stack"]
 FAST_CLASSIFIERS5: List[str] = ["cat", "xgb", "rf", "svm", "knn"]
 # Execution order: fast classifiers finish and checkpoint first; heavy stack runs last.
@@ -403,6 +405,9 @@ def evaluate_candidate_cv(
     except Exception:
         cv_ap = float(np.mean(y_tr))
     cv_ba = float(balanced_accuracy_score(y_tr, oof_preds))
+    cv_rec = float(recall_score(y_tr, oof_preds, zero_division=0))
+    last_meta = dict(last_meta)
+    last_meta["cv_recall"] = cv_rec
     n_total = len(data["features"])
     n_sel = int(np.sum(mask_bool))
     w_ap, w_ba, w_feat = fitness_weights

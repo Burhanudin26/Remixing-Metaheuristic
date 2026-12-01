@@ -10,12 +10,25 @@ from .imbalance_methods import (
     decode_imbalance_params,
     detect_feature_regime,
 )
+from .bmao_v3_comparison import (
+    generate_bmao_v3_comparison_report,
+    run_bmao_v3_comparison,
+)
+from .bmao_v3_core import (
+    compute_feature_prior,
+    feature_prior_for_fold,
+    run_bmao_fixed,
+    run_bmao_v3,
+    run_ma_canonical,
+)
 from .models_and_eval import (
     CLASSIFIERS6,
     DATASETS6,
+    DATASETS10,
     DEFAULT_HPS,
     FAST_CLASSIFIERS5,
     HP_SPACES,
+    NEW_DATASETS4,
     compute_metrics,
     decode_hp,
     evaluate_candidate_cv,
@@ -25,11 +38,18 @@ from .models_and_eval import (
 )
 from .optimizers import run_pg_msgo, run_pmg_sgo
 from .paper_benchmarks import generate_4paper_comparison_report, run_4paper_benchmarks
-from .q1_ablations import (
-    generate_q1_ablation_report,
-    run_4paper_fitness_swap,
-    run_imb_optimizer_ablation,
-)
+try:
+    from .q1_ablations import (
+        generate_q1_ablation_report,
+        run_4paper_fitness_swap,
+        run_imb_optimizer_ablation,
+    )
+    _HAS_Q1_ABLATIONS = True
+except ImportError:
+    _HAS_Q1_ABLATIONS = False
+    generate_q1_ablation_report = None  # type: ignore[assignment]
+    run_4paper_fitness_swap = None  # type: ignore[assignment]
+    run_imb_optimizer_ablation = None  # type: ignore[assignment]
 from .v4_controlled import (
     generate_paper_v2_report,
     generate_v4_report,
@@ -48,9 +68,18 @@ __all__ = [
     "detect_feature_regime",
     "CLASSIFIERS6",
     "DATASETS6",
+    "NEW_DATASETS4",
+    "DATASETS10",
     "DEFAULT_HPS",
     "FAST_CLASSIFIERS5",
     "HP_SPACES",
+    "compute_feature_prior",
+    "feature_prior_for_fold",
+    "run_bmao_fixed",
+    "run_bmao_v3",
+    "run_ma_canonical",
+    "run_bmao_v3_comparison",
+    "generate_bmao_v3_comparison_report",
     "compute_metrics",
     "decode_hp",
     "evaluate_candidate_cv",

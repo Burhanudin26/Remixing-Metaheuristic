@@ -118,7 +118,11 @@ def _build_full_row(
             "dataset": data["name"],
             "classifier": clf_name,
             "fs_optimizer": fs_optimizer,
-            "transfer": "tanh" if fs_optimizer != "none" else "none",
+            "transfer": (
+                "vshape_tanh_flip"
+                if fs_optimizer == "bmao_v3"
+                else ("tanh" if fs_optimizer != "none" else "none")
+            ),
             "fitness_mode": "ap_ba",
             "architecture": architecture,
             "seed": int(seed),

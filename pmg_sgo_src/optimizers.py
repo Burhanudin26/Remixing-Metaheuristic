@@ -1,4 +1,4 @@
-"""Patience-Guided Multi-Group Social Group Optimization (PMG-SGO) with BMAO+tanh FS and SGO HPO."""
+"""Patience-Guided Multi-Group Social Group Optimization (PMG-SGO) with BMAO/BMAO-V3 FS and SGO HPO."""
 
 from __future__ import annotations
 
@@ -12,7 +12,28 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from joblib import Parallel, delayed
+from sklearn.model_selection import StratifiedKFold
 
+from .bmao_v3_core import (
+    D0,
+    DELTA,
+    FL0,
+    G0,
+    G1,
+    MIN_FEATURES,
+    VMAX,
+    _female_velocity,
+    _male_velocity,
+    anchored_opposition,
+    archive_parent,
+    compute_feature_prior,
+    initial_mask,
+    mask_from_transfer,
+    minority_recovery_mask,
+    plan_stagnation_slots,
+    positions_from_mask,
+    update_archive,
+)
 from .imbalance_methods import GROUP_NAMES, GROUP_SPECS
 from .models_and_eval import DEFAULT_HPS, HP_SPACES, decode_hp, encode_default_hp, evaluate_candidate_cv
 
@@ -145,8 +166,12 @@ def _make_candidate_dict(
     cv_ap: float,
     cv_ba: float,
     meta: Dict[str, Any],
+    v_fs: np.ndarray | None = None,
+    pbest_x_fs: np.ndarray | None = None,
+    pbest_mask: np.ndarray | None = None,
+    pbest_fit: float | None = None,
 ) -> Dict[str, Any]:
-    return {
+    cand: Dict[str, Any] = {
         "group_id": int(group_id),
         "method_slot": int(method_slot),
         "x_fs": x_fs.tolist(),
@@ -159,6 +184,51 @@ def _make_candidate_dict(
         "cv_ba": float(cv_ba),
         "meta": meta,
     }
+    if v_fs is not None:
+        cand["v_fs"] = np.asarray(v_fs, dtype=float).tolist()
+    if pbest_x_fs is not None:
+        cand["pbest_x_fs"] = np.asarray(pbest_x_fs, dtype=float).tolist()
+    if pbest_mask is not None:
+        cand["pbest_mask"] = np.asarray(pbest_mask, dtype=int).tolist()
+    if pbest_fit is not None:
+        cand["pbest_fit"] = float(pbest_fit)
+    return cand
+
+
+def _compute_leakage_free_prior(
+    data: Dict[str, Any], seed: int, non_const_mask: np.ndarray
+) -> np.ndarray:
+    """Compute M1 minority feature prior strictly on inner 3-fold training splits."""
+    X_tr = data["trx"]
+    y_tr = data["tryy"]
+    skf = StratifiedKFold(n_splits=3, shuffle=True, random_state=seed)
+    priors = [compute_feature_prior(X_tr[tr], y_tr[tr]) for tr, _ in skf.split(X_tr, y_tr)]
+    rho = np.mean(priors, axis=0)
+    if np.any(non_const_mask):
+        rho = np.where(non_const_mask, rho, 0.0)
+    return rho
+
+
+def _update_fs_archive(
+    archive: List[Dict[str, Any]],
+    mask: np.ndarray,
+    fit: float,
+    cv_ap: float,
+    cv_ba: float,
+    meta: Dict[str, Any],
+    p_feats: int,
+) -> List[Dict[str, Any]]:
+    cv_rec = float(meta.get("cv_recall", cv_ba))
+    return update_archive(
+        archive,
+        {
+            "mask": np.asarray(mask, dtype=int),
+            "fit": float(fit),
+            "aux": {"AP": float(cv_ap), "recall": cv_rec},
+            "p": int(p_feats),
+        },
+        k=3,
+    )
 
 
 def _atomic_save_json(path: Path, payload: Dict[str, Any]) -> None:
@@ -184,23 +254,33 @@ def run_pmg_sgo(
     checkpoint_path: str | Path | None = None,
     fitness_weights: Tuple[float, float, float] = (0.55, 0.40, 0.05),
     max_evals: int | None = None,
+    fs_optimizer: str = "bmao",
 ) -> Dict[str, Any]:
     """Run Patience-Guided Multi-Group Social Group Optimization (PMG-SGO).
 
     Modes:
       - 'imb_only': Imbalance (PMG-SGO) only; all features active, HP fixed to default
-      - 'imb_fs'  : FS (BMAO+tanh) + Imbalance (PMG-SGO), HP fixed to teammate default
+      - 'imb_fs'  : FS (BMAO/BMAO-V3) + Imbalance (PMG-SGO), HP fixed to teammate default
       - 'imb_hpo' : Imbalance (PMG-SGO) + HPO (SGO), all features active
-      - 'joint3'  : FS (BMAO+tanh) -> Imbalance (PMG-SGO) -> HPO (SGO) in single fitness
+      - 'joint3'  : FS (BMAO/BMAO-V3) -> Imbalance (PMG-SGO) -> HPO (SGO) in single fitness
+
+    fs_optimizer:
+      - 'bmao'    : Baseline continuous BMAO + tanh binarization
+      - 'bmao_v3' : Improved BMAO V3 (Canonical Mayfly + vshape_tanh_flip + M1-M4 + disjoint slots)
     """
     if mode not in {"imb_only", "imb_fs", "imb_hpo", "joint3"}:
         raise ValueError(f"Unsupported mode: {mode}")
+    if fs_optimizer not in {"bmao", "bmao_v3"}:
+        raise ValueError(f"Unsupported fs_optimizer: {fs_optimizer}")
 
     use_fs = mode in {"imb_fs", "joint3"}
     use_hpo = mode in {"imb_hpo", "joint3"}
+    use_bmao_v3 = use_fs and (fs_optimizer == "bmao_v3")
 
     p_feats = len(data["features"])
     non_const_mask = np.ptp(data["trx"], axis=0) > 1e-12
+    min_feat = min(MIN_FEATURES, max(1, int(np.sum(non_const_mask)) if np.any(non_const_mask) else p_feats))
+    rho = _compute_leakage_free_prior(data, seed, non_const_mask) if use_bmao_v3 else None
     d_hp = len(HP_SPACES[clf_name])
     default_x_hp = encode_default_hp(clf_name)
     default_hp_dict = dict(DEFAULT_HPS[clf_name])
@@ -215,6 +295,11 @@ def run_pmg_sgo(
             t_iter,
             max(2, (int(max_evals) - n_groups * n_per_group) // max(1, 2 * n_groups * n_per_group)),
         )
+    est_budget = (
+        int(max_evals)
+        if max_evals is not None
+        else (n_groups * n_per_group * (1 + 2 * eff_t_iter))
+    )
 
     # Helper to batch-evaluate candidates via persistent joblib pool or sequential fallback
     def _eval_batch(
@@ -278,8 +363,17 @@ def run_pmg_sgo(
             convergence_trace = list(st["convergence_trace"])
             switch_log = list(st["switch_log"])
             elapsed_prior = float(st["elapsed_prior"])
+            fs_archive = {int(k): list(v) for k, v in st.get("fs_archive", {}).items()}
+            for _g in range(n_groups):
+                fs_archive.setdefault(_g, [])
+            fs_stagn = {int(k): int(v) for k, v in st.get("fs_stagn", {}).items()}
+            for _g in range(n_groups):
+                fs_stagn.setdefault(_g, 0)
+            fs_gbest_fit = {int(k): float(v) for k, v in st.get("fs_gbest_fit", {}).items()}
+            for _g in range(n_groups):
+                fs_gbest_fit.setdefault(_g, math.inf)
             resumed = True
-            print(f"    [ckpt-resume] Resuming {data['name']}/{clf_name}/{mode} from iter {start_iter}/{t_iter} (n_evals={n_evals})")
+            print(f"    [ckpt-resume] Resuming {data['name']}/{clf_name}/{mode}/{fs_optimizer} from iter {start_iter}/{t_iter} (n_evals={n_evals})")
         except Exception:
             resumed = False
 
@@ -295,6 +389,9 @@ def run_pmg_sgo(
             switched = {g: False for g in range(n_groups)}
             patience = {g: 0 for g in range(n_groups)}
             archive_primary: Dict[int, Optional[Dict[str, Any]]] = {g: None for g in range(n_groups)}
+            fs_archive: Dict[int, List[Dict[str, Any]]] = {g: [] for g in range(n_groups)}
+            fs_stagn: Dict[int, int] = {g: 0 for g in range(n_groups)}
+            fs_gbest_fit: Dict[int, float] = {g: math.inf for g in range(n_groups)}
             n_evals = 0
             best_at_160 = None
             convergence_trace: List[float] = []
@@ -306,9 +403,29 @@ def run_pmg_sgo(
             for g in range(n_groups):
                 imb_lhs = _latin_hypercube_block(n_per_group, 4, rng)
                 hp_lhs = _latin_hypercube_block(n_per_group, d_hp, rng) if use_hpo else None
+                n_prior = n_per_group // 2
                 for i in range(n_per_group):
-                    x_fs = rng.uniform(-1.5, 1.5, size=p_feats) if use_fs else all_ones_fs.copy()
-                    mask = _binarize_tanh(x_fs, rng, non_const_mask) if use_fs else all_ones_mask.copy()
+                    if use_bmao_v3:
+                        prior_i = rho if i < n_prior else None
+                        x_raw = rng.random(p_feats)
+                        mask = initial_mask(
+                            "vshape_tanh_flip",
+                            x_raw,
+                            rng,
+                            prior=prior_i,
+                            min_features=min_feat,
+                            non_const_mask=non_const_mask,
+                        )
+                        x_fs = positions_from_mask(mask, rng)
+                        v_fs = rng.uniform(-VMAX, VMAX, size=p_feats)
+                    elif use_fs:
+                        x_fs = rng.uniform(-1.5, 1.5, size=p_feats)
+                        mask = _binarize_tanh(x_fs, rng, non_const_mask)
+                        v_fs = None
+                    else:
+                        x_fs = all_ones_fs.copy()
+                        mask = all_ones_mask.copy()
+                        v_fs = None
                     x_imb = imb_lhs[i]
                     x_hp = hp_lhs[i] if use_hpo else default_x_hp.copy()
                     hp_dict = decode_hp(clf_name, x_hp) if use_hpo else dict(default_hp_dict)
@@ -317,6 +434,7 @@ def run_pmg_sgo(
                             "group_id": g,
                             "method_slot": 0,
                             "x_fs": x_fs,
+                            "v_fs": v_fs,
                             "mask": mask,
                             "x_imb": x_imb,
                             "x_hp": x_hp,
@@ -341,8 +459,22 @@ def run_pmg_sgo(
                     cv_ap,
                     cv_ba,
                     meta,
+                    v_fs=item["v_fs"] if use_bmao_v3 else None,
+                    pbest_x_fs=item["x_fs"] if use_bmao_v3 else None,
+                    pbest_mask=item["mask"] if use_bmao_v3 else None,
+                    pbest_fit=fit if use_bmao_v3 else None,
                 )
                 groups[item["group_id"]].append(cand)
+                if use_bmao_v3:
+                    fs_archive[item["group_id"]] = _update_fs_archive(
+                        fs_archive[item["group_id"]],
+                        item["mask"],
+                        fit,
+                        cv_ap,
+                        cv_ba,
+                        meta,
+                        p_feats,
+                    )
                 n_evals += 1
                 if fit < global_best_fit:
                     global_best_fit = fit
@@ -351,6 +483,7 @@ def run_pmg_sgo(
                     best_at_160 = copy.deepcopy(global_best_cand)
 
             prev_best = {g: min(c["fit"] for c in groups[g]) for g in range(n_groups)}
+            fs_gbest_fit = dict(prev_best)
             convergence_trace.append(float(global_best_fit))
 
             if ckpt_file is not None:
@@ -364,6 +497,9 @@ def run_pmg_sgo(
                         "patience": patience,
                         "archive_primary": archive_primary,
                         "prev_best": prev_best,
+                        "fs_archive": fs_archive,
+                        "fs_stagn": fs_stagn,
+                        "fs_gbest_fit": fs_gbest_fit,
                         "n_evals": n_evals,
                         "best_at_160": best_at_160,
                         "convergence_trace": convergence_trace,
@@ -390,13 +526,26 @@ def run_pmg_sgo(
             glob_cand = _get_global_best_cand()
             x_glob_fs = np.asarray(glob_cand["x_fs"], dtype=float)
 
-            # ---- Phase 1: Improving Phase (SGO c=0.2 + BMAO FS) ----
+            # ---- Phase 1: Improving Phase (SGO c=0.2 + BMAO/BMAO-V3 FS) ----
             p1_items: List[Dict[str, Any]] = []
+            prog = min(1.0, n_evals / max(est_budget, 1))
+            g_t = G0 + (G1 - G0) * prog
+            d_t = D0 * (DELTA ** max(0, t - 1))
+            fl_t = FL0 * (1.0 - prog) + 0.01
             for g in range(n_groups):
                 gb = gbest_cands[g]
                 x_gb_fs = np.asarray(gb["x_fs"], dtype=float)
                 x_gb_imb = np.asarray(gb["x_imb"], dtype=float)
                 x_gb_hp = np.asarray(gb["x_hp"], dtype=float)
+                if use_bmao_v3:
+                    order_g = np.argsort([c["fit"] for c in groups[g]])
+                    nm_g = max(1, n_per_group // 2)
+                    males_g = order_g[:nm_g]
+                    male_rank = {int(idx): rk for rk, idx in enumerate(males_g)}
+                    female_rank = {int(idx): rk for rk, idx in enumerate(order_g[nm_g:])}
+                else:
+                    males_g = np.array([], dtype=int)
+                    male_rank, female_rank = {}, {}
                 for i in range(n_per_group):
                     cur = groups[g][i]
                     x_imb = _sgo_improving_update(np.asarray(cur["x_imb"], dtype=float), x_gb_imb, rng, c=0.2)
@@ -406,14 +555,39 @@ def run_pmg_sgo(
                     else:
                         x_hp = default_x_hp.copy()
                         hp_dict = dict(default_hp_dict)
-                    if use_fs:
+                    if use_bmao_v3:
+                        cur_x = np.asarray(cur["x_fs"], dtype=float)
+                        cur_v = np.asarray(cur.get("v_fs", np.zeros(p_feats)), dtype=float)
+                        cur_m = np.asarray(cur["mask"], dtype=int)
+                        pb_x = np.asarray(cur.get("pbest_x_fs", cur_x), dtype=float)
+                        if i in male_rank:
+                            v_fs = _male_velocity(
+                                cur_x, cur_v, pb_x, x_gb_fs, g_t, d_t, rng, p_feats,
+                                best_male=(male_rank[i] == 0), vmax=VMAX,
+                            )
+                        else:
+                            rk = female_rank.get(i, 0)
+                            m_idx = int(males_g[rk % len(males_g)])
+                            m_cand = groups[g][m_idx]
+                            v_fs = _female_velocity(
+                                cur_x, cur_v, np.asarray(m_cand["x_fs"], dtype=float),
+                                float(m_cand["fit"]), float(cur["fit"]), g_t, fl_t, rng, p_feats, vmax=VMAX,
+                            )
+                        x_fs = np.clip(cur_x + v_fs, 0.0, 1.0)
+                        mask = mask_from_transfer(
+                            "vshape_tanh_flip", x_fs, v_fs, cur_m, rng,
+                            prior=rho, min_features=min_feat, non_const_mask=non_const_mask,
+                        )
+                    elif use_fs:
                         x_fs = _bmao_update_continuous(
                             np.asarray(cur["x_fs"], dtype=float), x_gb_fs, x_glob_fs, t, t_iter, rng, "improving"
                         )
                         mask = _binarize_tanh(x_fs, rng, non_const_mask)
+                        v_fs = None
                     else:
                         x_fs = all_ones_fs.copy()
                         mask = all_ones_mask.copy()
+                        v_fs = None
                     p1_items.append(
                         {
                             "g": g,
@@ -421,6 +595,7 @@ def run_pmg_sgo(
                             "group_id": g,
                             "method_slot": active_slot[g],
                             "x_fs": x_fs,
+                            "v_fs": v_fs,
                             "mask": mask,
                             "x_imb": x_imb,
                             "x_hp": x_hp,
@@ -432,6 +607,10 @@ def run_pmg_sgo(
             for item, (fit, cv_ap, cv_ba, meta) in zip(p1_items, p1_res):
                 g, i = item["g"], item["i"]
                 n_evals += 1
+                if use_bmao_v3:
+                    fs_archive[g] = _update_fs_archive(
+                        fs_archive[g], item["mask"], fit, cv_ap, cv_ba, meta, p_feats
+                    )
                 if fit < groups[g][i]["fit"]:
                     groups[g][i] = _make_candidate_dict(
                         g,
@@ -445,20 +624,40 @@ def run_pmg_sgo(
                         cv_ap,
                         cv_ba,
                         meta,
+                        v_fs=item["v_fs"] if use_bmao_v3 else None,
+                        pbest_x_fs=item["x_fs"] if use_bmao_v3 else None,
+                        pbest_mask=item["mask"] if use_bmao_v3 else None,
+                        pbest_fit=fit if use_bmao_v3 else None,
                     )
                 if best_at_160 is None and n_evals >= snapshot_eval:
                     best_at_160 = copy.deepcopy(_get_global_best_cand())
 
-            # ---- Phase 2: Acquiring Phase (SGO peer + BMAO FS) ----
+            # ---- Phase 2: Acquiring Phase (SGO peer + BMAO/BMAO-V3 FS) ----
             gbest_cands = {g: min(groups[g], key=lambda c: c["fit"]) for g in range(n_groups)}
             glob_cand = _get_global_best_cand()
             x_glob_fs = np.asarray(glob_cand["x_fs"], dtype=float)
             p2_items: List[Dict[str, Any]] = []
+            fs_patience = min(patience_limit + 1, 4)
+            regen_groups: set[int] = set()
             for g in range(n_groups):
                 gb = gbest_cands[g]
                 x_gb_fs = np.asarray(gb["x_fs"], dtype=float)
+                m_gb_fs = np.asarray(gb["mask"], dtype=int)
                 x_gb_imb = np.asarray(gb["x_imb"], dtype=float)
                 x_gb_hp = np.asarray(gb["x_hp"], dtype=float)
+                if use_bmao_v3:
+                    order_g = np.argsort([c["fit"] for c in groups[g]])
+                    slots_g = plan_stagnation_slots(
+                        n_per_group, order_g, max(1, n_per_group // 3), fs_stagn[g], fs_patience
+                    )
+                    regen_list = sorted(slots_g["regen"])
+                    if regen_list:
+                        regen_groups.add(g)
+                else:
+                    order_g = np.array([], dtype=int)
+                    slots_g = {"elite": set(), "regen": set(), "repro": set(), "recovery": set()}
+                    regen_list = []
+
                 for i in range(n_per_group):
                     cur = groups[g][i]
                     peers = [k for k in range(n_per_group) if k != i]
@@ -485,7 +684,69 @@ def run_pmg_sgo(
                     else:
                         x_hp = default_x_hp.copy()
                         hp_dict = dict(default_hp_dict)
-                    if use_fs:
+                    if use_bmao_v3:
+                        assert rho is not None
+                        if i in slots_g["regen"]:
+                            r_idx = regen_list.index(i)
+                            if r_idx % 2 == 0:
+                                mask = anchored_opposition(
+                                    m_gb_fs, rho, rng, min_features=min_feat, non_const_mask=non_const_mask
+                                )
+                                x_fs = positions_from_mask(mask, rng)
+                                v_fs = 0.1 * rng.standard_normal(p_feats)
+                            else:
+                                mask = initial_mask(
+                                    "vshape_tanh_flip", rng.random(p_feats), rng,
+                                    prior=rho, min_features=min_feat, non_const_mask=non_const_mask,
+                                )
+                                x_fs = positions_from_mask(mask, rng)
+                                v_fs = rng.uniform(-VMAX, VMAX, size=p_feats)
+                        elif i in slots_g["recovery"]:
+                            mask = minority_recovery_mask(
+                                m_gb_fs, rho, rng, min_features=min_feat, non_const_mask=non_const_mask
+                            )
+                            x_fs = positions_from_mask(mask, rng)
+                            v_fs = 0.1 * rng.standard_normal(p_feats)
+                        else:
+                            if i in slots_g["repro"] and len(order_g) >= 2:
+                                repro_list = sorted(slots_g["repro"])
+                                rk = repro_list.index(i)
+                                p1_idx = int(order_g[0]) if rk % 2 == 0 else int(order_g[1])
+                                p2_idx = int(order_g[1]) if rk % 2 == 0 else int(order_g[0])
+                                p1_c, p2_c = groups[g][p1_idx], groups[g][p2_idx]
+                                p1_x = np.asarray(p1_c["x_fs"], dtype=float)
+                                p1_v = np.asarray(p1_c.get("v_fs", np.zeros(p_feats)), dtype=float)
+                                p1_m = np.asarray(p1_c["mask"], dtype=int)
+                                noise_std = 0.02
+                            else:
+                                p1_c, p2_c = cur, peer
+                                p1_x = np.asarray(p1_c["x_fs"], dtype=float)
+                                p1_v = np.asarray(p1_c.get("v_fs", np.zeros(p_feats)), dtype=float)
+                                p1_m = np.asarray(p1_c["mask"], dtype=int)
+                                noise_std = 0.0
+
+                            p2_x = np.asarray(p2_c["x_fs"], dtype=float)
+                            p2_v = np.asarray(p2_c.get("v_fs", np.zeros(p_feats)), dtype=float)
+                            p2_m = np.asarray(p2_c["mask"], dtype=int)
+                            if fs_archive[g] and rng.random() < 0.35:
+                                ap = archive_parent(fs_archive[g], rng)
+                                if ap is not None:
+                                    p2_m = np.asarray(ap["mask"], dtype=int)
+                                    p2_x = positions_from_mask(p2_m, rng)
+                                    p2_v = rng.uniform(-1.0, 1.0, size=p_feats)
+
+                            coin = rng.random(p_feats) < 0.5
+                            x_fs = np.where(coin, p1_x, p2_x)
+                            if noise_std > 0:
+                                x_fs = x_fs + noise_std * rng.standard_normal(p_feats)
+                            x_fs = np.clip(x_fs, 0.0, 1.0)
+                            v_fs = 0.5 * np.where(coin, p1_v, p2_v)
+                            base_m = np.where(coin, p1_m, p2_m)
+                            mask = mask_from_transfer(
+                                "vshape_tanh_flip", x_fs, v_fs, base_m, rng,
+                                prior=rho, min_features=min_feat, non_const_mask=non_const_mask,
+                            )
+                    elif use_fs:
                         x_fs = _bmao_update_continuous(
                             np.asarray(cur["x_fs"], dtype=float),
                             x_gb_fs,
@@ -498,9 +759,11 @@ def run_pmg_sgo(
                             peer_better=peer_better,
                         )
                         mask = _binarize_tanh(x_fs, rng, non_const_mask)
+                        v_fs = None
                     else:
                         x_fs = all_ones_fs.copy()
                         mask = all_ones_mask.copy()
+                        v_fs = None
                     p2_items.append(
                         {
                             "g": g,
@@ -508,6 +771,7 @@ def run_pmg_sgo(
                             "group_id": g,
                             "method_slot": active_slot[g],
                             "x_fs": x_fs,
+                            "v_fs": v_fs,
                             "mask": mask,
                             "x_imb": x_imb,
                             "x_hp": x_hp,
@@ -519,6 +783,10 @@ def run_pmg_sgo(
             for item, (fit, cv_ap, cv_ba, meta) in zip(p2_items, p2_res):
                 g, i = item["g"], item["i"]
                 n_evals += 1
+                if use_bmao_v3:
+                    fs_archive[g] = _update_fs_archive(
+                        fs_archive[g], item["mask"], fit, cv_ap, cv_ba, meta, p_feats
+                    )
                 if fit < groups[g][i]["fit"]:
                     groups[g][i] = _make_candidate_dict(
                         g,
@@ -532,9 +800,25 @@ def run_pmg_sgo(
                         cv_ap,
                         cv_ba,
                         meta,
+                        v_fs=item["v_fs"] if use_bmao_v3 else None,
+                        pbest_x_fs=item["x_fs"] if use_bmao_v3 else None,
+                        pbest_mask=item["mask"] if use_bmao_v3 else None,
+                        pbest_fit=fit if use_bmao_v3 else None,
                     )
                 if best_at_160 is None and n_evals >= snapshot_eval:
                     best_at_160 = copy.deepcopy(_get_global_best_cand())
+
+            if use_bmao_v3:
+                for g in range(n_groups):
+                    cur_g_best = min(c["fit"] for c in groups[g])
+                    if g in regen_groups:
+                        fs_stagn[g] = 0
+                        fs_gbest_fit[g] = min(fs_gbest_fit[g], cur_g_best)
+                    elif cur_g_best < fs_gbest_fit[g] - 1e-12:
+                        fs_stagn[g] = 0
+                        fs_gbest_fit[g] = cur_g_best
+                    else:
+                        fs_stagn[g] += 1
 
             # ---- End of Iteration: Patience-Guided Substitution Check ----
             cur_best_fit = {g: min(c["fit"] for c in groups[g]) for g in range(n_groups)}
@@ -584,16 +868,34 @@ def run_pmg_sgo(
                     base_mask = np.asarray(best_primary["mask"], dtype=bool)
                     base_hp = np.asarray(best_primary["x_hp"], dtype=float)
                     for i in range(n_per_group):
-                        if use_fs:
+                        if use_bmao_v3:
+                            assert rho is not None
+                            if i == 0:
+                                x_fs = base_fs.copy()
+                                mask = base_mask.copy()
+                                v_fs = np.zeros(p_feats, dtype=float)
+                            else:
+                                mask = minority_recovery_mask(
+                                    base_mask.astype(int),
+                                    rho,
+                                    rng,
+                                    min_features=min_feat,
+                                    non_const_mask=non_const_mask,
+                                )
+                                x_fs = positions_from_mask(mask, rng)
+                                v_fs = 0.1 * rng.standard_normal(p_feats)
+                        elif use_fs:
                             if i == 0:
                                 x_fs = base_fs.copy()
                                 mask = base_mask.copy()
                             else:
                                 x_fs = np.clip(base_fs + rng.normal(0.0, 0.35, size=p_feats), -4.0, 4.0)
                                 mask = _binarize_tanh(x_fs, rng, non_const_mask)
+                            v_fs = None
                         else:
                             x_fs = all_ones_fs.copy()
                             mask = all_ones_mask.copy()
+                            v_fs = None
                         if use_hpo:
                             x_hp = base_hp.copy() if i == 0 else np.clip(base_hp + rng.normal(0.0, 0.08, size=d_hp), 0.0, 1.0)
                             hp_dict = decode_hp(clf_name, x_hp)
@@ -607,6 +909,7 @@ def run_pmg_sgo(
                                 "group_id": g,
                                 "method_slot": 1,
                                 "x_fs": x_fs,
+                                "v_fs": v_fs,
                                 "mask": mask,
                                 "x_imb": imb_lhs[i],
                                 "x_hp": x_hp,
@@ -630,10 +933,22 @@ def run_pmg_sgo(
                         cv_ap,
                         cv_ba,
                         meta,
+                        v_fs=item["v_fs"] if use_bmao_v3 else None,
+                        pbest_x_fs=item["x_fs"] if use_bmao_v3 else None,
+                        pbest_mask=item["mask"] if use_bmao_v3 else None,
+                        pbest_fit=fit if use_bmao_v3 else None,
                     )
+                    if use_bmao_v3:
+                        fs_archive[g] = _update_fs_archive(
+                            fs_archive[g], item["mask"], fit, cv_ap, cv_ba, meta, p_feats
+                        )
                     if best_at_160 is None and n_evals >= snapshot_eval:
                         best_at_160 = copy.deepcopy(_get_global_best_cand())
                 cur_best_fit = {g: min(c["fit"] for c in groups[g]) for g in range(n_groups)}
+                if use_bmao_v3:
+                    for g in groups_to_switch:
+                        fs_stagn[g] = 0
+                        fs_gbest_fit[g] = cur_best_fit[g]
 
             prev_best = dict(cur_best_fit)
             convergence_trace.append(float(_get_global_best_cand()["fit"]))
@@ -649,6 +964,9 @@ def run_pmg_sgo(
                         "patience": patience,
                         "archive_primary": archive_primary,
                         "prev_best": prev_best,
+                        "fs_archive": fs_archive,
+                        "fs_stagn": fs_stagn,
+                        "fs_gbest_fit": fs_gbest_fit,
                         "n_evals": n_evals,
                         "best_at_160": best_at_160,
                         "convergence_trace": convergence_trace,
